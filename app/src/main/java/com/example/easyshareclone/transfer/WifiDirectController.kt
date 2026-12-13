@@ -9,9 +9,11 @@ import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pDevice
 import android.net.wifi.p2p.WifiP2pInfo
 import android.net.wifi.p2p.WifiP2pManager
+import android.net.wifi.p2p.WifiP2pWpsInfo
 import android.os.Build
 import android.os.Looper
 import com.example.easyshareclone.model.DiscoveredPeer
+import com.example.easyshareclone.model.TransferMode
 
 class WifiDirectController(
     private val context: Context,
@@ -48,7 +50,7 @@ class WifiDirectController(
                     WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION -> {
                         val state = intent.getIntExtra(WifiP2pManager.EXTRA_WIFI_STATE, -1)
                         if (state != WifiP2pManager.WIFI_P2P_STATE_ENABLED) {
-                            onStatusMessage("Turn on Wi-Fi to use peer-to-peer transfer")
+                            onStatusMessage("Turn on Wi-Fi to use Wi-Fi Direct")
                         }
                     }
 
@@ -60,9 +62,11 @@ class WifiDirectController(
                             onPeersChanged(
                                 peers.map { dev ->
                                     DiscoveredPeer(
+                                        id = dev.deviceAddress,
                                         deviceName = dev.deviceName.ifBlank { "Android Peer" },
-                                        deviceAddress = dev.deviceAddress,
-                                        statusText = peerStatusLabel(dev.status)
+                                        address = dev.deviceAddress,
+                                        statusText = peerStatusLabel(dev.status),
+                                        mode = TransferMode.WIFI_DIRECT
                                     )
                                 }
                             )
@@ -101,14 +105,14 @@ class WifiDirectController(
     fun discoverPeers() {
         val p2pManager = manager ?: return
         val ch = channel ?: return
-        onStatusMessage("Scanning for nearby devices...")
+        onStatusMessage("Scanning Wi-Fi Direct peers...")
         p2pManager.discoverPeers(ch, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
-                onStatusMessage("Discovery active")
+                onStatusMessage("Wi-Fi Direct scan active")
             }
 
             override fun onFailure(reason: Int) {
-                onStatusMessage("Peer scan failed (code $reason). Check Wi-Fi & permissions.")
+                onStatusMessage("Wi-Fi Direct scan failed (code $reason). Ensure Wi-Fi & Location/Nearby permissions are ON.")
             }
         })
     }
@@ -119,30 +123,75 @@ class WifiDirectController(
         val ch = channel ?: return
         val config = WifiP2pConfig().apply {
             this.deviceAddress = deviceAddress
+            wps.setup = WifiP2pWpsInfo.PBC
+            groupOwnerIntent = 0 // Prefer connecting as client to receiver's group
         }
-        onStatusMessage("Sending connection request...")
+        onStatusMessage("Connecting to Wi-Fi Direct peer...")
         p2pManager.connect(ch, config, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
-                onStatusMessage("Pairing initiated")
+                onStatusMessage("Pairing request sent")
             }
 
             override fun onFailure(reason: Int) {
-                onStatusMessage("Connection failed (code $reason)")
+                onStatusMessage("Wi-Fi Direct connect failed (code $reason)")
             }
         })
     }
 
     @SuppressLint("MissingPermission")
-    fun createGroup() {
+    fun createGroup(onReady: (() -> Unit)? = null) {
         val p2pManager = manager ?: return
         val ch = channel ?: return
-        p2pManager.createGroup(ch, object : WifiP2pManager.ActionListener {
+        // Remove any stale group first so role switching always works cleanly
+        p2pManager.removeGroup(ch, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
-                onStatusMessage("Local direct group ready for incoming files")
+                createGroupInternal(p2pManager, ch, onReady)
             }
 
             override fun onFailure(reason: Int) {
-                onStatusMessage("Could not start local group (code $reason)")
+                createGroupInternal(p2pManager, ch, onReady)
+            }
+        })
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun createGroupInternal(
+        p2pManager: WifiP2pManager,
+        ch: WifiP2pManager.Channel,
+        onReady: (() -> Unit)?
+    ) {
+        p2pManager.createGroup(ch, object : WifiP2pManager.ActionListener {
+            override fun onSuccess() {
+                onStatusMessage("Wi-Fi Direct Group Owner created")
+                onReady?.invoke()
+            }
+
+            override fun onFailure(reason: Int) {
+                onStatusMessage("Group creation note (code $reason) — TCP listener still active")
+                onReady?.invoke()
+            }
+        })
+    }
+
+    @SuppressLint("MissingPermission")
+    fun resetConnection(onComplete: (() -> Unit)? = null) {
+        val p2pManager = manager ?: run {
+            onComplete?.invoke()
+            return
+        }
+        val ch = channel ?: run {
+            onComplete?.invoke()
+            return
+        }
+        p2pManager.stopPeerDiscovery(ch, null)
+        p2pManager.cancelConnect(ch, null)
+        p2pManager.removeGroup(ch, object : WifiP2pManager.ActionListener {
+            override fun onSuccess() {
+                onComplete?.invoke()
+            }
+
+            override fun onFailure(reason: Int) {
+                onComplete?.invoke()
             }
         })
     }
