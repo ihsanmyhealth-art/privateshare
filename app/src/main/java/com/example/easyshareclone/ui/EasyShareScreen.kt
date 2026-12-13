@@ -636,8 +636,7 @@ private fun MyQrCodeDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "1. Tap 'Receive Mode' on this device.
-2. Have the sender tap 'Scan QR' to connect instantly.",
+                    "1. Tap 'Receive Mode' on this device.\n2. Have the sender tap 'Scan QR' to connect instantly.",
                     style = MaterialTheme.typography.bodySmall
                 )
 
