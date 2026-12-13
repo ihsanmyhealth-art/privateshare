@@ -132,10 +132,10 @@ class WifiDirectController(
         })
     }
 
+    @SuppressLint("MissingPermission")
     fun createGroup() {
         val p2pManager = manager ?: return
         val ch = channel ?: return
-        @SuppressLint("MissingPermission")
         p2pManager.createGroup(ch, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
                 onStatusMessage("Local direct group ready for incoming files")
