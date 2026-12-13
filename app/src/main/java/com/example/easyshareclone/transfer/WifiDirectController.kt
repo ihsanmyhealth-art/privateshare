@@ -9,7 +9,7 @@ import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pDevice
 import android.net.wifi.p2p.WifiP2pInfo
 import android.net.wifi.p2p.WifiP2pManager
-import android.net.wifi.p2p.WifiP2pWpsInfo
+import android.net.wifi.WpsInfo
 import android.os.Build
 import android.os.Looper
 import com.example.easyshareclone.model.DiscoveredPeer
@@ -123,7 +123,7 @@ class WifiDirectController(
         val ch = channel ?: return
         val config = WifiP2pConfig().apply {
             this.deviceAddress = deviceAddress
-            wps.setup = WifiP2pWpsInfo.PBC
+            wps.setup = WpsInfo.PBC
             groupOwnerIntent = 0 // Prefer connecting as client to receiver's group
         }
         onStatusMessage("Connecting to Wi-Fi Direct peer...")

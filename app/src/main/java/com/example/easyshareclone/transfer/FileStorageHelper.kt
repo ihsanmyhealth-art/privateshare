@@ -170,7 +170,7 @@ object FileStorageHelper {
     }
 
     fun sanitizeFileName(raw: String): String {
-        val cleaned = raw.replace(Regex("[\\/:*?"<>|]"), "_").trim()
+        val cleaned = raw.replace(Regex("""[\\/:*?"<>|]"""), "_").trim()
         return cleaned.ifEmpty { "received_file_${System.currentTimeMillis()}" }
     }
 
